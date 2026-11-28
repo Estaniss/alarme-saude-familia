@@ -10,7 +10,6 @@ import {
   Pressable,
   ScrollView,
   StatusBar,
-  Switch,
   Text,
   TextInput,
   View,
@@ -18,23 +17,25 @@ import {
 import * as Notifications from "expo-notifications";
 import { AdFooter } from "./components/AdFooter";
 import { ReminderCard } from "./components/ReminderCard";
-import { NumberInput, PhoneInput, TimeInput } from "./components/MaskedInputs";
+import { NumberInput } from "./components/NumberInput";
+import { TimeSelect } from "./components/TimeSelect";
+import { TonePicker } from "./components/TonePicker";
+import { DEFAULT_TONE } from "./data/tones";
 import {
   ACTION_CONFIRM,
-  ACTION_SMS,
   ACTION_SNOOZE,
   cancelReminderNotifications,
   confirmReminder,
   hasExactAlarmPermission,
-  notifyFamily,
   parseNotificationData,
   prepareNotifications,
   refreshSchedules,
   requestExactAlarmPermission,
   scheduleReminder,
+  scheduleTestAlarm,
   snoozeReminder,
 } from "./services/alarmService";
-import { isValidPhoneBR, isValidTime } from "./utils/masks";
+import { isValidTime } from "./utils/masks";
 import {
   deleteReminder,
   initRepository,
@@ -45,56 +46,22 @@ import { theme } from "./theme";
 import { Reminder } from "./types";
 
 Notifications.setNotificationHandler({
-  handleNotification: async (notification) => {
-    const data = parseNotificationData(notification.request.content.data);
-    // Com o app aberto, o aviso à família vira um alerta próprio (sem banner duplicado).
-    const asksInApp = data?.kind === "tolerance";
-    return {
-      shouldShowBanner: !asksInApp,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    };
-  },
+  handleNotification: async () => ({
+    shouldShowBanner: true,
+    shouldShowList: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+  }),
 });
 
-const MESSAGE_ERROR_TITLE = "Não foi possível abrir a mensagem";
-const MESSAGE_ERROR_BODY =
-  "Verifique se o WhatsApp ou o aplicativo de SMS está instalado neste aparelho.";
-
-async function sendFamilyMessage(
-  phone: string,
-  medicine: string,
-  via: "whatsapp" | "sms",
-  occurrence?: number,
-) {
-  const ok = await notifyFamily(phone, medicine, via, occurrence);
-  if (!ok) Alert.alert(MESSAGE_ERROR_TITLE, MESSAGE_ERROR_BODY);
-}
-
-function askToNotifyFamily(phone: string, medicine: string, occurrence?: number) {
-  Alert.alert(
-    "Lembrete sem confirmação",
-    `Você não confirmou “${medicine}”. Avisar a pessoa de confiança?`,
-    [
-      { text: "Agora não", style: "cancel" },
-      { text: "SMS", onPress: () => void sendFamilyMessage(phone, medicine, "sms", occurrence) },
-      { text: "WhatsApp", onPress: () => void sendFamilyMessage(phone, medicine, "whatsapp", occurrence) },
-    ],
-  );
-}
 const fresh = (): Reminder => ({
   id: `${Date.now()}`,
   title: "",
   time: "08:00",
   days: [],
   intervalHours: undefined,
-  hasFired: false,
-  sound: "default",
+  sound: DEFAULT_TONE,
   enabled: true,
-  notifyFamily: false,
-  familyPhone: "",
-  toleranceMinutes: 10,
 });
 
 export default function App() {
@@ -123,20 +90,16 @@ export default function App() {
       await prepareNotifications();
       await checkExact();
       const stored = await refresh();
-      // Renova a janela de agendamentos (alarmes por intervalo e avisos à família).
+      // Renova a janela de agendamentos dos alarmes por intervalo.
       await refreshSchedules(stored);
     })().catch((error) => console.warn("Falha ao iniciar o app", error));
 
     const received = Notifications.addNotificationReceivedListener((n) => {
       const data = parseNotificationData(n.request.content.data);
       if (!data) return;
-      if (data.kind === "alarm") {
-        void listReminders().then((rows) =>
-          setActive(rows.find((i) => i.id === data.reminderId) ?? null),
-        );
-      } else if (data.phone) {
-        askToNotifyFamily(data.phone, data.medicine ?? "lembrete", data.occurrence);
-      }
+      void listReminders().then((rows) =>
+        setActive(rows.find((i) => i.id === data.reminderId) ?? null),
+      );
     });
 
     const appState = AppState.addEventListener("change", (state) => {
@@ -166,13 +129,6 @@ export default function App() {
       const data = parseNotificationData(notification.request.content.data);
       if (!data) return;
 
-      if (data.kind === "tolerance") {
-        if (!data.phone) return;
-        const via = actionIdentifier === ACTION_SMS ? "sms" : "whatsapp";
-        await sendFamilyMessage(data.phone, data.medicine ?? "lembrete", via, data.occurrence);
-        return;
-      }
-
       const found = (await listReminders()).find((i) => i.id === data.reminderId);
       if (!found) return;
       if (actionIdentifier === ACTION_CONFIRM) {
@@ -195,19 +151,6 @@ export default function App() {
     if (!isValidTime(draft.time)) {
       Alert.alert("Horário inválido", "Use o formato 24h, como 08:30.");
       return;
-    }
-    if (draft.notifyFamily) {
-      if (!isValidPhoneBR(draft.familyPhone)) {
-        Alert.alert(
-          "Telefone inválido",
-          "Informe o DDD e o número da pessoa de confiança, como (16) 99999-8888.",
-        );
-        return;
-      }
-      if (draft.toleranceMinutes < 1) {
-        Alert.alert("Tolerância inválida", "Informe quantos minutos esperar (de 1 a 120).");
-        return;
-      }
     }
     const scheduled = await scheduleReminder(draft);
     await saveReminder(scheduled);
@@ -234,6 +177,14 @@ export default function App() {
     await deleteReminder(item.id);
     setEditing(null);
     await refresh();
+  };
+
+  const testAlarm = async (draft: Reminder) => {
+    await scheduleTestAlarm(draft.sound, draft.title);
+    Alert.alert(
+      "Teste agendado",
+      "O alarme vai tocar em 10 segundos. Bloqueie a tela para ver como ele aparece.",
+    );
   };
 
   return (
@@ -424,11 +375,9 @@ export default function App() {
                     />
                   </Field>
                   <Field label="Horário (24h)">
-                    <TimeInput
-                      accessibilityLabel="Horário no formato 24 horas"
+                    <TimeSelect
                       value={editing.time}
-                      onChangeText={(time) => setEditing({ ...editing, time })}
-                      style={inputStyle}
+                      onChange={(time) => setEditing({ ...editing, time })}
                     />
                   </Field>
                   <Field label="Repetir a cada (horas, opcional)">
@@ -520,82 +469,13 @@ export default function App() {
                       );
                     })}
                   </View>
-                  <Field label="Som da notificação">
-                    <View style={[inputStyle, { justifyContent: "center" }]}>
-                      <Text style={{ color: theme.colors.text }}>
-                        Som padrão do sistema
-                      </Text>
-                    </View>
-                    <Text
-                      style={{
-                        color: theme.colors.muted,
-                        fontSize: 13,
-                        marginTop: 6,
-                      }}
-                    >
-                      Áudios personalizados de voz precisam ser adicionados como
-                      recursos nativos do Android.
-                    </Text>
-                  </Field>
-                  <View style={switchRow}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={labelStyle}>
-                        Notificar familiar se não confirmar
-                      </Text>
-                      <Text style={{ color: theme.colors.muted, fontSize: 13 }}>
-                        Você recebe um aviso para enviar uma mensagem à pessoa de confiança.
-                      </Text>
-                    </View>
-                    <Switch
-                      value={editing.notifyFamily}
-                      onValueChange={(notifyFamily) =>
-                        setEditing({ ...editing, notifyFamily })
-                      }
-                      accessibilityLabel="Ativar aviso à pessoa de confiança"
+                  <Field label="Toque do alarme">
+                    <TonePicker
+                      value={editing.sound}
+                      onChange={(sound) => setEditing({ ...editing, sound })}
+                      onTest={() => void testAlarm(editing)}
                     />
-                  </View>
-                  {editing.notifyFamily && (
-                    <>
-                      <Field label="Telefone com DDD">
-                        <PhoneInput
-                          accessibilityLabel="Telefone do familiar com DDD"
-                          value={editing.familyPhone}
-                          onChangeText={(familyPhone) =>
-                            setEditing({ ...editing, familyPhone })
-                          }
-                          style={inputStyle}
-                        />
-                      </Field>
-                      <Field label="Tempo de tolerância (minutos)">
-                        <NumberInput
-                          accessibilityLabel="Minutos de tolerância"
-                          value={
-                            editing.toleranceMinutes
-                              ? String(editing.toleranceMinutes)
-                              : ""
-                          }
-                          onChangeText={(v) =>
-                            setEditing({
-                              ...editing,
-                              toleranceMinutes: Math.min(120, Number(v) || 0),
-                            })
-                          }
-                          placeholder="10"
-                          style={inputStyle}
-                        />
-                        <Text
-                          style={{
-                            color: theme.colors.muted,
-                            fontSize: 13,
-                            marginTop: 6,
-                          }}
-                        >
-                          Se você não confirmar nesse prazo, o app avisa para
-                          enviar a mensagem por WhatsApp ou SMS.
-                        </Text>
-                      </Field>
-                    </>
-                  )}
+                  </Field>
                   <View
                     style={{ flexDirection: "row", gap: 10, marginTop: 12 }}
                   >
@@ -785,15 +665,6 @@ const inputStyle = {
   color: theme.colors.text,
   fontSize: 16,
 } as const;
-const switchRow = {
-  flexDirection: "row" as const,
-  alignItems: "center" as const,
-  backgroundColor: theme.colors.surface,
-  borderRadius: 14,
-  padding: 14,
-  marginBottom: 16,
-  gap: 8,
-};
 const actionStyle = {
   minHeight: 50,
   flex: 1,

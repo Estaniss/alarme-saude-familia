@@ -1,13 +1,12 @@
 # Alarme de Saúde & Família
 
-Starter Android em React Native + Expo Dev Client, com lembretes locais, SQLite, tela de confirmação, tolerância familiar e AdMob.
+Starter Android em React Native + Expo Dev Client, com lembretes locais, SQLite, tela de confirmação, toques de alarme e AdMob.
 
 ## Escolhas e limites
 
 - `expo-notifications` agenda notificações locais pelo Android `AlarmManager`; um serviço JavaScript permanente não é necessário para o lembrete tocar.
 - A entrega exata requer `SCHEDULE_EXACT_ALARM` concedida nas configurações do sistema em Android 12+. No Android 14+, instalações novas começam sem essa permissão. A opção `USE_EXACT_ALARM` é reservada a apps que se enquadram nas categorias permitidas pelo Google Play; este starter não a declara.
 - Android/OEM pode atrasar notificações se o usuário restringir o app, e o force-stop impede a entrega até o app ser aberto novamente. Não existe garantia absoluta contra políticas do fabricante.
-- O alerta de tolerância é uma segunda notificação local. Ela permite abrir um link `wa.me` ou `sms:` pré-preenchido. Android/WhatsApp não permitem que um app envie uma mensagem silenciosamente sem confirmação do usuário.
 - A tela de alarme abre quando a pessoa toca na notificação. Para abrir uma Activity em tela cheia sem toque, seria necessário um módulo nativo com `fullScreenIntent` e cumprir a política Android/Google Play; este starter não solicita `SYSTEM_ALERT_WINDOW`.
 - O código usa o som padrão do canal Android. Áudio de voz escolhido pelo usuário não está implementado: para tocar com o app encerrado, o arquivo precisa ser copiado para `android/app/src/main/res/raw` e configurado no canal/notificação nativa. Um seletor de arquivo isolado não garante reprodução em background.
 - Expo SQLite persiste alarmes. Os IDs de notificações ficam no banco para cancelar e atualizar agendamentos.
@@ -74,9 +73,9 @@ src/
 
 1. Na primeira execução, o app cria o canal `medication-alarms`, pede permissão de notificações e explica a permissão de alarmes exatos.
 2. Criar/editar lembrete salva no SQLite e agenda os disparos. Sem intervalo, o próprio Android repete o alarme (gatilho diário ou semanal), mesmo sem abrir o app. Com intervalo de 1–24 horas, o app agenda as próximas ocorrências em uma janela de até 7 dias (máx. 30) e renova a janela sempre que o app é aberto.
-3. O disparo aparece como notificação, com os botões "Tomei" e "Adiar 10 min". Confirmar cancela o aviso à família daquela ocorrência; adiar agenda um novo alarme com o seu próprio aviso.
-4. Com familiar ativado, cada ocorrência ganha uma notificação adicional em `horário + tolerância`, com os botões "WhatsApp" e "SMS". Tocar abre o app de mensagens com o texto preenchido (`whatsapp://` com queda para `sms:`). Com o app aberto, aparece um alerta perguntando como avisar. O Android não permite envio sem toque: a pessoa ainda precisa apertar "enviar".
-5. Os avisos à família dependem da janela agendada; se o app não for aberto por mais de uma semana, deixam de ser renovados (o alarme principal continua).
+3. O horário é escolhido em um seletor próprio (hora e minuto, sempre em 24h). O toque do alarme é escolhido entre 12 opções mais o som do celular, com pré-escuta; cada toque tem um canal Android próprio, no volume de alarme.
+4. O disparo aparece como notificação, com os botões "Tomei" e "Adiar 10 min". Adiar agenda um novo alarme que é preservado quando o app abre.
+5. "Testar alarme em 10 segundos", no formulário, agenda um alarme de teste com o toque escolhido.
 
 ## Manifesto Android
 
@@ -96,7 +95,7 @@ Se optar por bare React Native/Notifee para `fullScreenAction`, configure o `And
 - Teste em aparelho físico, inclusive após reinício, modo Doze, tela bloqueada e concessão/revogação de acesso a alarmes exatos.
 - Oriente a pessoa a permitir notificações e, quando disponível, remover restrições de bateria para uso confiável. Caminhos variam por fabricante.
 - Reagende ao criar/editar/excluir e ao abrir o app; confira a permissão exata novamente ao voltar das configurações.
-- Os alarmes sem intervalo usam gatilhos recorrentes do Android. Alarmes por intervalo e avisos à família usam uma janela móvel renovada ao abrir o app. Para renovar sem interação, implemente uma tarefa em segundo plano ou um receiver nativo.
+- Os alarmes sem intervalo usam gatilhos recorrentes do Android. Alarmes por intervalo usam uma janela móvel renovada ao abrir o app. Para renovar sem interação, implemente uma tarefa em segundo plano ou um receiver nativo.
 - A tela adapta-se a fontes maiores, usa rótulos acessíveis e áreas de toque de pelo menos 48 dp.
 - AdMob: o banner de rodapé está implementado. Antes da distribuição, integre consentimento (UMP) conforme região/políticas e inicialize o SDK depois desse fluxo. O starter não mostra interstitial nem rewarded no fluxo de confirmação: anúncios que atrasem uma ação relacionada à saúde podem prejudicar o uso; se adotados, devem ser opt-in, fora do alarme e sem bloquear a tela.
 
