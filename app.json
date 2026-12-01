@@ -34,8 +34,14 @@
             "./assets/sounds/tom_sino.mp3",
             "./assets/sounds/tom_suave.mp3",
             "./assets/sounds/tom_gota.mp3",
+            "./assets/sounds/tom_harpa.mp3",
+            "./assets/sounds/tom_piano.mp3",
+            "./assets/sounds/tom_marimba.mp3",
+            "./assets/sounds/tom_passaros.mp3",
             "./assets/sounds/tom_despertador.mp3",
+            "./assets/sounds/tom_relogio.mp3",
             "./assets/sounds/tom_digital.mp3",
+            "./assets/sounds/tom_triplo.mp3",
             "./assets/sounds/tom_urgente.mp3"
           ]
         }

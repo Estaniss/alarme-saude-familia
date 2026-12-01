@@ -13,7 +13,6 @@ export function ReminderCard({ item, onEdit, onToggle }: {
       <View style={{ flex: 1 }}>
         <Text style={{ color: theme.colors.text, fontSize: 19, fontWeight: '700' }}>{item.title}</Text>
         <Text style={{ color: theme.colors.muted, fontSize: 15, marginTop: 6 }}>{item.intervalHours ? `${item.time} · a cada ${item.intervalHours}h` : `${item.time} · ${item.days.length ? item.days.map((d) => ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][d]).join(', ') : 'Todos os dias'}`}</Text>
-        {item.notifyFamily && <Text style={{ color: theme.colors.primary, fontSize: 13, marginTop: 6 }}>Alerta familiar · {item.toleranceMinutes} min</Text>}
       </View>
       <Switch value={item.enabled} onValueChange={onToggle} accessibilityLabel={`Ativar ${item.title}`} trackColor={{ true: theme.colors.primary }} />
     </View>
