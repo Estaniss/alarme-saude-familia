@@ -14,6 +14,10 @@
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-3001919511565214/8194893513",
+        "ADMOB_ANDROID_APP_ID": "ca-app-pub-3001919511565214~5953366848"
       }
     }
   },

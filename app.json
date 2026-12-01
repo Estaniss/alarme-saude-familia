@@ -54,27 +54,6 @@
         }
       ]
     ],
-    "build": {
-      "development": {
-        "developmentClient": true,
-        "distribution": "internal",
-        "android": {
-          "buildType": "apk"
-        },
-        "env": {
-          "EXPO_PUBLIC_ADMOB_BANNER_ID": "ca-app-pub-3940256099942544/6300978111"
-        }
-      },
-      "production": {
-        "autoIncrement": true,
-        "android": {
-          "buildType": "app-bundle"
-        },
-        "env": {
-          "EXPO_PUBLIC_ADMOB_BANNER_ID": "process.env.EXPO_PUBLIC_ADMOB_BANNER_ID"
-        }
-      }
-    },
     "android": {
       "package": "com.estaniss.alarmesaudefamilia",
       "versionCode": 1,
